@@ -1,0 +1,6 @@
+{
+  "name": "سامانه پیشرفته تحلیل و پیش‌بینی فوتبال و ربات تلگرام",
+  "description": "سیستم جامع تحلیل آماری فوتبال، مدل‌های پواسون، دیکسون-کولز، یادگیری ماشین، ربات تلگرام فارسی و مدیریت سرور VPS",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

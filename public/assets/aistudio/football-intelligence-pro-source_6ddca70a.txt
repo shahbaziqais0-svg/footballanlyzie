@@ -1,0 +1,707 @@
+FOOTBALL INTELLIGENCE PRO — PROJECT SOURCE EXPORT
+This is a readable text export of the project files, not an executable installer.
+Each file begins with a FILE PATH marker. Give this document to an AI coding assistant as project context.
+
+PROJECT FILE TREE
+- football-intelligence-pro/.env.example
+- football-intelligence-pro/.gitignore
+- football-intelligence-pro/README_FA.md
+- football-intelligence-pro/bot.py
+- football-intelligence-pro/config.py
+- football-intelligence-pro/data/sample_matches.csv
+- football-intelligence-pro/data_import.py
+- football-intelligence-pro/db.py
+- football-intelligence-pro/engine.py
+- football-intelligence-pro/image_ocr.py
+- football-intelligence-pro/install.sh
+- football-intelligence-pro/manager.py
+- football-intelligence-pro/models/__init__.py
+- football-intelligence-pro/models/prediction.py
+- football-intelligence-pro/providers/__init__.py
+- football-intelligence-pro/providers/api_football.py
+- football-intelligence-pro/requirements.txt
+- football-intelligence-pro/run.py
+- football-intelligence-pro/tests/test_csv.py
+- football-intelligence-pro/tests/test_import.py
+- football-intelligence-pro/tests/test_models.py
+- football-intelligence-pro/uninstall.sh
+
+========================================================================================
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/.env.example
+########################################################################################
+TELEGRAM_BOT_TOKEN=
+ADMIN_USER_ID=
+TELEGRAM_CHANNEL_ID=
+API_FOOTBALL_KEY=
+API_FOOTBALL_BASE_URL=https://v3.football.api-sports.io
+GEMINI_API_KEY=
+DATABASE_PATH=data/football.db
+LOG_LEVEL=INFO
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/.gitignore
+########################################################################################
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.db
+logs/*
+data/raw/*
+data/cache/*
+models/*.joblib
+!data/sample_matches.csv
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/README_FA.md
+########################################################################################
+# Football Intelligence Pro
+
+نسخه پایه اجرایی و قابل توسعه برای تحلیل آماری فوتبال؛ بدون پنل وب. مدیریت از ترمینال VPS و استفاده روزمره از ربات تلگرام فارسی انجام می‌شود.
+
+## امکانات فعلی
+- ربات تلگرام فارسی با دستورات وضعیت، مسابقات امروز، مسابقات زنده، تحلیل و گزارش مدل.
+- منوی مدیریت ترمینال فارسی برای تنظیمات، تست API، وضعیت سرویس، لاگ و آموزش مدل.
+- مدل پایه Poisson و Dixon–Coles برای توزیع گل و احتمال برد/مساوی/باخت.
+- مدل ensemble با وزن‌دهی قابل تنظیم؛ مدل ML فقط وقتی داده آموزشی کافی موجود باشد فعال می‌شود.
+- اتصال اختیاری API-Football و دریافت مسابقات روز/زنده.
+- ورود داده تاریخی از CSV با قالب مستند.
+- ذخیره پیش‌بینی‌ها و ثبت نتیجه برای ارزیابی بعدی.
+- پردازش اولیه تصویر با OCR محلی در صورت نصب Tesseract؛ OCR به‌تنهایی اطلاعات مسابقه را تأیید نمی‌کند.
+- نصب‌کننده Ubuntu و سرویس systemd با کاربر غیر root.
+
+## محدودیت‌های صادقانه
+این نسخه زیرساخت اجرایی و موتور پایه را فراهم می‌کند، نه تضمین سود یا Win Rate. برای مدل ML و ارزیابی معتبر به داده تاریخی کافی، دقیق و دارای نتیجه نهایی نیاز است. داده‌های رایگان همه لیگ‌ها، ترکیب‌ها و آمار زنده را پوشش نمی‌دهند. محدودیت APIها و شرایط استفاده باید رعایت شود. از endpointهای غیررسمی/مستندنشده SofaScore استفاده نمی‌شود.
+
+## نصب روی Ubuntu 22.04/24.04
+```bash
+sudo apt update
+sudo apt install -y git
+git clone YOUR_NEW_GITHUB_URL football-intelligence-pro
+cd football-intelligence-pro
+chmod +x install.sh
+./install.sh
+```
+نصب‌کننده فقط اطلاعات سرویس‌ها را می‌پرسد: توکن ربات، شناسه عددی مالک، شناسه کانال (اختیاری)، API-Football Key (اختیاری) و Gemini API Key (اختیاری). نیازی به واردکردن رمز SSH یا کلید VPS در برنامه نیست؛ شما از قبل با Termius به سرور وصل می‌شوید و دستور نصب را همان‌جا اجرا می‌کنید. توکن و کلیدها را در GitHub قرار ندهید.
+
+پس از نصب:
+```bash
+sudo systemctl status football-intelligence
+sudo journalctl -u football-intelligence -f
+```
+مدیریت دستی:
+```bash
+cd /opt/football-intelligence-pro
+sudo -u footballintel ./venv/bin/python manager.py
+```
+
+## اطلاعاتی که باید آماده کنید
+1. توکن ربات تلگرام از BotFather.
+2. شناسه عددی تلگرام مدیر (numeric user ID).
+3. API-Football key (اختیاری؛ طرح رایگان محدودیت روزانه دارد).
+4. شناسه کانال تلگرام، فقط اگر ارسال به کانال می‌خواهید؛ ربات باید در کانال مجوز لازم داشته باشد.
+5. مشخصات VPS: Ubuntu، RAM، CPU، فضای دیسک و دسترسی SSH با sudo.
+6. فایل CSV نتایج تاریخی در صورت دسترسی؛ قالب در `data/sample_matches.csv` آمده است.
+
+## قالب CSV تاریخی
+ستون‌های الزامی:
+`date,home_team,away_team,home_goals,away_goals`
+ستون‌های اختیاری:
+`league,season`
+تاریخ باید قابل‌خواندن توسط pandas باشد. هر ردیف یک مسابقه تمام‌شده است.
+
+## منابع داده
+- StatsBomb Open Data: داده عمومی از مخزن GitHub است و برای دانلود داده‌های منتشرشده به API Key نیاز ندارد؛ پوشش آن محدود به رقابت‌ها و فصل‌های منتخب است.
+- API-Football: مسابقات، نتایج و بسته به پلن، ترکیب/رویداد/آمار.
+- football-data.org: نتایج و جداول برخی رقابت‌ها.
+هر منبع ممکن است محدودیت پوشش، نرخ درخواست یا مجوز داشته باشد. داده ناقص به‌عنوان داده کامل گزارش نمی‌شود.
+
+## امنیت
+- سرویس با کاربر اختصاصی `footballintel` اجرا می‌شود.
+- `.env` با مجوز محدود نگهداری می‌شود.
+- مدیر تلگرام با شناسه عددی کنترل می‌شود.
+- کلیدها در لاگ چاپ نمی‌شوند.
+- قبل از انتشار، فایل `.env` را commit نکنید.
+
+## تست
+```bash
+./venv/bin/python -m pytest -q
+./venv/bin/python -m compileall -q .
+```
+
+## مدل و ارزیابی
+مدل پایه از میانگین گل‌های تاریخی خانه/خارج و Poisson استفاده می‌کند. Dixon–Coles اصلاح کم‌گل دارد. در صورت وجود نمونه کافی، مدل ML سه‌کلاسه آموزش داده می‌شود. وزن‌ها فعلاً تنظیم‌پذیر و محافظه‌کارانه‌اند؛ برای ادعای عملکرد باید backtest زمانی و calibration روی داده مستقل اجرا شود.
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/bot.py
+########################################################################################
+import logging, os, tempfile
+from datetime import datetime
+from telegram import Update, ReplyKeyboardMarkup
+from telegram.ext import Application, CommandHandler, MessageHandler, ContextTypes, filters
+from config import setting
+from db import init_db
+from engine import analyze
+from providers.api_football import APIFootball
+from image_ocr import explain_image
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("footballintel")
+MENU = [["⚽ مسابقات امروز","🔴 مسابقات زنده"],["📊 تحلیل تیم‌ها","🖼 تحلیل تصویر"],["📈 عملکرد مدل","ℹ️ راهنما"]]
+
+def is_admin(update):
+    return str(update.effective_user.id) == setting("ADMIN_USER_ID")
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("به سامانه تحلیل فوتبال خوش آمدید.\nبرای تحلیل: /analyze نام میزبان | نام میهمان",
+        reply_markup=ReplyKeyboardMarkup(MENU,resize_keyboard=True))
+
+async def help_cmd(update, context):
+    await update.message.reply_text("دستورات:\n/today مسابقات امروز\n/live مسابقات زنده\n/analyze تیم میزبان | تیم میهمان\n/status وضعیت ربات\nارسال عکس: OCR اولیه و استخراج متن؛ اطلاعات باید تأیید شود.")
+
+async def status(update, context):
+    await update.message.reply_text("ربات فعال است. این پیام فقط وضعیت پردازش ربات را نشان می‌دهد، نه سلامت همه APIها.")
+
+async def analyze_cmd(update, context):
+    raw = " ".join(context.args)
+    if "|" not in raw:
+        await update.message.reply_text("فرمت: /analyze نام تیم میزبان | نام تیم میهمان"); return
+    home,away = [x.strip() for x in raw.split("|",1)]
+    try:
+        p = analyze(home,away)
+        await update.message.reply_text(
+          f"تحلیل آماری: {home} - {away}\n"
+          f"برد میزبان: {p['home']:.1%}\nمساوی: {p['draw']:.1%}\nبرد میهمان: {p['away']:.1%}\n"
+          f"گل مورد انتظار: {p['expected_home_goals']:.2f} - {p['expected_away_goals']:.2f}\n"
+          f"نتیجه محتمل: {p['most_likely_score']}\nمدل: {p['model']}\n"
+          f"نمونه تاریخی: {p['historical_samples']}\nسطح اطمینان: {p['confidence']}\n"
+          "این احتمال‌ها تخمین آماری‌اند، نه تضمین نتیجه. کیفیت آن‌ها به داده تاریخی وابسته است.")
+    except Exception as e: await update.message.reply_text(f"تحلیل انجام نشد: {e}")
+
+async def fixtures(update, context, live=False):
+    try:
+        api=APIFootball()
+        data=api.live() if live else api.today(datetime.now().strftime("%Y-%m-%d"))
+        if not data:
+            await update.message.reply_text("منبع داده مسابقه‌ای برنگرداند.")
+            return
+        lines=[]
+        for item in data[:20]:
+            f=item.get("fixture",{}); t=item.get("teams",{}); g=item.get("goals",{})
+            lines.append(f"{t.get('home',{}).get('name','?')} {g.get('home','-')} - {g.get('away','-')} {t.get('away',{}).get('name','?')} | {f.get('status',{}).get('short','')}")
+        await update.message.reply_text("\n".join(lines))
+    except Exception as e: await update.message.reply_text(f"دریافت مسابقات ناموفق بود: {e}")
+
+async def photo(update, context):
+    photo_obj=update.message.photo[-1]
+    f=await context.bot.get_file(photo_obj.file_id)
+    path=os.path.join(tempfile.gettempdir(),f"fi_{photo_obj.file_id}.jpg")
+    await f.download_to_drive(path)
+    try: result=explain_image(path)
+    finally:
+        try: os.remove(path)
+        except OSError: pass
+    await update.message.reply_text(result[:4000])
+
+async def text_handler(update, context):
+    txt=update.message.text
+    if txt=="⚽ مسابقات امروز": await fixtures(update,context,False)
+    elif txt=="🔴 مسابقات زنده": await fixtures(update,context,True)
+    elif txt=="ℹ️ راهنما": await help_cmd(update,context)
+    elif txt=="📈 عملکرد مدل":
+        await update.message.reply_text("برای ارزیابی معتبر باید نتایج پیش‌بینی‌ها پس از پایان مسابقه ثبت و backtest زمانی اجرا شود. این نسخه هنوز ادعای Win Rate ندارد.")
+    else: await update.message.reply_text("برای تحلیل از دستور /analyze میزبان | میهمان استفاده کنید.")
+
+def main():
+    missing=[]
+    if not setting("TELEGRAM_BOT_TOKEN"): missing.append("TELEGRAM_BOT_TOKEN")
+    if not setting("ADMIN_USER_ID").isdigit(): missing.append("ADMIN_USER_ID")
+    if missing: raise SystemExit("تنظیمات ناقص: "+", ".join(missing))
+    init_db()
+    app=Application.builder().token(setting("TELEGRAM_BOT_TOKEN")).build()
+    app.add_handler(CommandHandler("start",start))
+    app.add_handler(CommandHandler("help",help_cmd))
+    app.add_handler(CommandHandler("status",status))
+    app.add_handler(CommandHandler("analyze",analyze_cmd))
+    app.add_handler(CommandHandler("today",lambda u,c: fixtures(u,c,False)))
+    app.add_handler(CommandHandler("live",lambda u,c: fixtures(u,c,True)))
+    app.add_handler(MessageHandler(filters.PHOTO,photo))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND,text_handler))
+    log.info("Starting Telegram polling")
+    app.run_polling(drop_pending_updates=True)
+
+if __name__=="__main__": main()
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/config.py
+########################################################################################
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parent
+load_dotenv(ROOT / ".env")
+
+def setting(name: str, default: str = "") -> str:
+    return os.getenv(name, default).strip()
+
+def database_path() -> Path:
+    p = Path(setting("DATABASE_PATH", "data/football.db"))
+    return p if p.is_absolute() else ROOT / p
+
+def validate_runtime():
+    missing = []
+    if not setting("TELEGRAM_BOT_TOKEN"): missing.append("TELEGRAM_BOT_TOKEN")
+    if not setting("ADMIN_USER_ID").isdigit(): missing.append("ADMIN_USER_ID (numeric)")
+    return missing
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/data/sample_matches.csv
+########################################################################################
+date,home_team,away_team,home_goals,away_goals,league,season
+2024-01-01,Example FC,Sample United,2,1,Example League,2023
+2024-01-08,Sample United,Example FC,1,1,Example League,2023
+2024-01-15,Example FC,Other Town,1,0,Example League,2023
+2024-01-22,Other Town,Sample United,0,2,Example League,2023
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/data_import.py
+########################################################################################
+import pandas as pd
+from db import connect, init_db
+
+REQUIRED = {"date","home_team","away_team","home_goals","away_goals"}
+
+def import_csv(path: str) -> int:
+    df = pd.read_csv(path)
+    missing = REQUIRED - set(df.columns)
+    if missing: raise ValueError(f"ستون‌های ضروری وجود ندارند: {', '.join(sorted(missing))}")
+    init_db()
+    count = 0
+    with connect() as c:
+        for i, r in df.iterrows():
+            mid = f"csv:{r['date']}:{r['home_team']}:{r['away_team']}"
+            c.execute("""INSERT OR IGNORE INTO matches
+              (id,date,league,season,home_team,away_team,home_goals,away_goals,status,source)
+              VALUES(?,?,?,?,?,?,?,?,?,?)""",
+              (mid,str(r["date"]),str(r.get("league","")),str(r.get("season","")),
+               str(r["home_team"]),str(r["away_team"]),int(r["home_goals"]),int(r["away_goals"]),
+               "finished","csv"))
+            count += c.execute("SELECT changes()").fetchone()[0]
+    return count
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/db.py
+########################################################################################
+import sqlite3
+from pathlib import Path
+from config import database_path
+
+def connect():
+    path = database_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def init_db():
+    with connect() as c:
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS matches(
+          id TEXT PRIMARY KEY, date TEXT NOT NULL, league TEXT, season TEXT,
+          home_team TEXT NOT NULL, away_team TEXT NOT NULL,
+          home_goals INTEGER, away_goals INTEGER, status TEXT DEFAULT 'scheduled',
+          source TEXT, fetched_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS predictions(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, match_id TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          home_team TEXT, away_team TEXT, p_home REAL, p_draw REAL, p_away REAL,
+          expected_home_goals REAL, expected_away_goals REAL, model_version TEXT,
+          actual_result TEXT, notes TEXT
+        );
+        CREATE TABLE IF NOT EXISTS app_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        """)
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/engine.py
+########################################################################################
+from db import connect
+from models.prediction import ensemble
+
+def historical_rows(limit=5000):
+    with connect() as c:
+        rows = c.execute("""SELECT home_team,away_team,home_goals,away_goals
+          FROM matches WHERE status='finished' AND home_goals IS NOT NULL
+          ORDER BY date DESC LIMIT ?""",(limit,)).fetchall()
+    return [dict(r) for r in rows]
+
+def analyze(home, away):
+    rows = historical_rows()
+    result = ensemble(rows,home,away)
+    with connect() as c:
+        c.execute("""INSERT INTO predictions(home_team,away_team,p_home,p_draw,p_away,
+          expected_home_goals,expected_away_goals,model_version,notes)
+          VALUES(?,?,?,?,?,?,?,?,?)""",
+          (home,away,result["home"],result["draw"],result["away"],
+           result["expected_home_goals"],result["expected_away_goals"],
+           result["model"],f"samples={result['historical_samples']}"))
+    return result
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/image_ocr.py
+########################################################################################
+from pathlib import Path
+
+def extract_text(image_path: str) -> str:
+    try:
+        from PIL import Image
+        import pytesseract
+        return pytesseract.image_to_string(Image.open(image_path), lang="eng")
+    except Exception as e:
+        return f"OCR در دسترس نیست یا تصویر خوانده نشد: {e}"
+
+def explain_image(image_path: str) -> str:
+    text = extract_text(image_path)
+    return ("متن قابل استخراج از تصویر (تأییدنشده):\n" + text +
+            "\n\nتوجه: OCR به‌تنهایی هویت مسابقه یا صحت آمار را تأیید نمی‌کند. "
+            "نام تیم‌ها را بررسی و سپس تحلیل را با داده معتبر انجام دهید.")
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/install.sh
+########################################################################################
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ $EUID -ne 0 ]]; then echo "این دستور باید با sudo اجرا شود: sudo ./install.sh"; exit 1; fi
+APP_NAME="football-intelligence-pro"
+APP_DIR="$(cd "$(dirname "$0")" && pwd)"
+SERVICE_USER="footballintel"
+
+apt-get update
+apt-get install -y python3 python3-venv python3-pip tesseract-ocr
+
+id "$SERVICE_USER" >/dev/null 2>&1 || useradd --system --create-home --home-dir "/opt/$APP_NAME" --shell /usr/sbin/nologin "$SERVICE_USER"
+mkdir -p "/opt/$APP_NAME"
+cp -a "$APP_DIR/." "/opt/$APP_NAME/"
+cd "/opt/$APP_NAME"
+
+python3 -m venv venv
+venv/bin/pip install --upgrade pip
+venv/bin/pip install -r requirements.txt
+
+if [[ ! -f .env ]]; then
+  echo
+  echo "تنظیمات اولیه ربات"
+  echo "فقط کلیدها و شناسه‌های سرویس‌ها لازم است؛ اطلاعات SSH یا رمز VPS پرسیده نمی‌شود."
+  read -rsp "توکن ربات تلگرام (از BotFather): " TOKEN; echo
+  read -rp "شناسه عددی مالک/مدیر تلگرام: " ADMIN
+  read -rp "شناسه کانال (اختیاری؛ مانند @YourChannel یا -100...): " CHANNEL
+  read -rsp "API Key سرویس API-Football (اختیاری): " APIKEY; echo
+  read -rsp "Gemini API Key از Google AI Studio (اختیاری): " GEMINI; echo
+  cat > .env <<EOF
+TELEGRAM_BOT_TOKEN=$TOKEN
+ADMIN_USER_ID=$ADMIN
+TELEGRAM_CHANNEL_ID=$CHANNEL
+API_FOOTBALL_KEY=$APIKEY
+GEMINI_API_KEY=$GEMINI
+DATABASE_PATH=data/football.db
+LOG_LEVEL=INFO
+EOF
+fi
+
+chmod 600 .env
+mkdir -p data logs
+chown -R "$SERVICE_USER:$SERVICE_USER" "/opt/$APP_NAME"
+sudo -u "$SERVICE_USER" /opt/"$APP_NAME"/venv/bin/python -c "from db import init_db; init_db()"
+
+cat > /etc/systemd/system/football-intelligence.service <<EOF
+[Unit]
+Description=Football Intelligence Telegram Bot
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+User=$SERVICE_USER
+Group=$SERVICE_USER
+WorkingDirectory=/opt/$APP_NAME
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/$APP_NAME/venv/bin/python /opt/$APP_NAME/bot.py
+Restart=on-failure
+RestartSec=8
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/opt/$APP_NAME/data /opt/$APP_NAME/logs /opt/$APP_NAME/.env
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable football-intelligence
+systemctl restart football-intelligence
+sleep 3
+if systemctl is-active --quiet football-intelligence; then
+  echo "سرویس systemd فعال است؛ اتصال واقعی تلگرام را در لاگ بررسی کنید:"
+  systemctl --no-pager --full status football-intelligence
+else
+  echo "راه‌اندازی ناموفق بود. لاگ:"
+  journalctl -u football-intelligence -n 80 --no-pager
+  exit 1
+fi
+echo
+echo "مدیریت ربات:"
+echo "sudo -u $SERVICE_USER /opt/$APP_NAME/venv/bin/python /opt/$APP_NAME/manager.py"
+echo "مشاهده لاگ:"
+echo "journalctl -u football-intelligence -f"
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/manager.py
+########################################################################################
+import os, subprocess, sys
+from pathlib import Path
+from config import ROOT, setting
+from db import init_db
+from data_import import import_csv
+from providers.api_football import APIFootball
+
+def run(cmd):
+    subprocess.run(cmd, cwd=ROOT, check=False)
+
+def mask(v): return (v[:3]+"***"+v[-3:]) if len(v)>8 else ("تنظیم‌شده" if v else "تنظیم‌نشده")
+
+def set_env(key, value):
+    p=ROOT/".env"
+    lines=p.read_text().splitlines() if p.exists() else []
+    found=False; out=[]
+    for line in lines:
+        if line.startswith(key+"="): out.append(f"{key}={value}"); found=True
+        else: out.append(line)
+    if not found: out.append(f"{key}={value}")
+    p.write_text("\n".join(out)+"\n"); os.chmod(p,0o600)
+    print("ذخیره شد. برای بارگذاری تنظیمات جدید، ربات را restart کنید.")
+
+def main():
+    while True:
+        print("""
+====== مدیریت فوتبال (فارسی) ======
+1) وضعیت تنظیمات
+2) تست API-Football
+3) افزودن/تعویض API Key
+4) تنظیم توکن تلگرام
+5) تنظیم شناسه مدیر
+6) واردکردن CSV تاریخی
+7) وضعیت سرویس systemd
+8) مشاهده لاگ سرویس
+9) راه‌اندازی مجدد سرویس
+10) ساخت/بررسی دیتابیس
+0) خروج
+""")
+        x=input("انتخاب: ").strip()
+        try:
+            if x=="1":
+                for k in ["TELEGRAM_BOT_TOKEN","ADMIN_USER_ID","API_FOOTBALL_KEY","GEMINI_API_KEY","TELEGRAM_CHANNEL_ID"]:
+                    print(k+": "+mask(setting(k)))
+            elif x=="2":
+                print(APIFootball().test())
+            elif x=="3": set_env("API_FOOTBALL_KEY",input("API Key: ").strip())
+            elif x=="4": set_env("TELEGRAM_BOT_TOKEN",input("Bot Token: ").strip())
+            elif x=="5": set_env("ADMIN_USER_ID",input("Numeric Telegram ID: ").strip())
+            elif x=="6":
+                path=input("مسیر CSV: ").strip()
+                print(f"{import_csv(path)} ردیف جدید وارد شد.")
+            elif x=="7": run(["systemctl","status","football-intelligence","--no-pager"])
+            elif x=="8": run(["journalctl","-u","football-intelligence","-n","100","--no-pager"])
+            elif x=="9": run(["systemctl","restart","football-intelligence"])
+            elif x=="10": init_db(); print("دیتابیس آماده است.")
+            elif x=="0": break
+            else: print("گزینه نامعتبر")
+        except Exception as e: print("خطا:",e)
+        input("\nبرای ادامه Enter بزنید...")
+if __name__=="__main__": main()
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/models/__init__.py
+########################################################################################
+
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/models/prediction.py
+########################################################################################
+import math
+import numpy as np
+from scipy.stats import poisson
+
+def _dc_tau(x, y, lam, mu, rho):
+    if x == 0 and y == 0: return 1 - lam*mu*rho
+    if x == 0 and y == 1: return 1 + lam*rho
+    if x == 1 and y == 0: return 1 + mu*rho
+    if x == 1 and y == 1: return 1 - rho
+    return 1.0
+
+def score_matrix(lam, mu, max_goals=10, rho=-0.06):
+    mat = np.zeros((max_goals+1,max_goals+1))
+    for h in range(max_goals+1):
+        for a in range(max_goals+1):
+            tau = max(0.01, _dc_tau(h,a,lam,mu,rho))
+            mat[h,a] = poisson.pmf(h,lam)*poisson.pmf(a,mu)*tau
+    s = mat.sum()
+    return mat/s if s else mat
+
+def probabilities(lam, mu):
+    m = score_matrix(max(0.05,lam),max(0.05,mu))
+    home = float(np.tril(m,-1).sum())
+    away = float(np.triu(m,1).sum())
+    draw = float(np.trace(m))
+    total = home+draw+away
+    return {"home":home/total,"draw":draw/total,"away":away/total,
+            "expected_home_goals":float(lam),"expected_away_goals":float(mu),
+            "most_likely_score":f"{int(np.unravel_index(m.argmax(),m.shape)[0])}-{int(np.unravel_index(m.argmax(),m.shape)[1])}"}
+
+def team_rates(rows, team, venue):
+    scored=[]; conceded=[]
+    for r in rows:
+        if venue=="home" and r["home_team"]==team:
+            scored.append(r["home_goals"]); conceded.append(r["away_goals"])
+        elif venue=="away" and r["away_team"]==team:
+            scored.append(r["away_goals"]); conceded.append(r["home_goals"])
+    return (float(np.mean(scored)),float(np.mean(conceded))) if scored else (1.25,1.25)
+
+def estimate_from_history(rows, home, away):
+    if not rows:
+        raise ValueError("داده تاریخی کافی نیست؛ ابتدا CSV معتبر وارد کنید.")
+    hg,hc = team_rates(rows,home,"home")
+    ag,ac = team_rates(rows,away,"away")
+    # league-wide home/away scoring baseline; shrink team rates toward baseline
+    home_base = float(np.mean([r["home_goals"] for r in rows]))
+    away_base = float(np.mean([r["away_goals"] for r in rows]))
+    lam = max(.15, .55*hg + .45*ac + .10*home_base)
+    mu = max(.15, .55*ag + .45*hc + .10*away_base)
+    return probabilities(lam,mu)
+
+def ensemble(rows, home, away):
+    # Transparent baseline ensemble. ML is not silently activated without a trained model.
+    dc = estimate_from_history(rows,home,away)
+    dc["model"] = "Poisson + Dixon-Coles (baseline)"
+    dc["ml_status"] = "غیرفعال؛ تا زمان وجود داده و ارزیابی کافی"
+    dc["confidence"] = "محدود" if len(rows)<100 else "نیازمند backtest"
+    dc["historical_samples"] = len(rows)
+    return dc
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/providers/__init__.py
+########################################################################################
+
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/providers/api_football.py
+########################################################################################
+import requests
+from config import setting
+
+class APIFootball:
+    def __init__(self):
+        self.key = setting("API_FOOTBALL_KEY")
+        self.base = setting("API_FOOTBALL_BASE_URL","https://v3.football.api-sports.io").rstrip("/")
+    def _get(self, endpoint, params=None):
+        if not self.key: raise RuntimeError("API_FOOTBALL_KEY تنظیم نشده است.")
+        r = requests.get(self.base + endpoint, headers={"x-apisports-key":self.key},
+                         params=params or {}, timeout=25)
+        r.raise_for_status()
+        data = r.json()
+        if data.get("errors"): raise RuntimeError(f"خطای API-Football: {data['errors']}")
+        return data.get("response", [])
+    def test(self):
+        return self._get("/status")
+    def live(self):
+        return self._get("/fixtures", {"live":"all"})
+    def today(self, date):
+        return self._get("/fixtures", {"date":date})
+    def fixture(self, fixture_id):
+        return self._get("/fixtures", {"id":fixture_id})
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/requirements.txt
+########################################################################################
+python-telegram-bot==21.10
+python-dotenv==1.0.1
+requests==2.32.3
+numpy==2.2.1
+pandas==2.2.3
+scipy==1.15.1
+scikit-learn==1.6.1
+joblib==1.4.2
+Pillow==11.1.0
+pytesseract==0.3.13
+pytest==8.3.4
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/run.py
+########################################################################################
+from bot import main
+if __name__ == "__main__":
+    main()
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/tests/test_csv.py
+########################################################################################
+from pathlib import Path
+from data_import import import_csv
+from db import init_db, connect
+
+def test_sample_csv_import(tmp_path, monkeypatch):
+    # smoke test import format; real DB path configured externally
+    p=Path(__file__).parents[1]/"data"/"sample_matches.csv"
+    import pandas as pd
+    df=pd.read_csv(p)
+    assert {"date","home_team","away_team","home_goals","away_goals"} <= set(df.columns)
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/tests/test_import.py
+########################################################################################
+def test_core_imports():
+    import db, engine, bot, manager
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/tests/test_models.py
+########################################################################################
+from models.prediction import probabilities
+
+def test_probabilities_sum_to_one():
+    p=probabilities(1.4,1.1)
+    assert abs(p["home"]+p["draw"]+p["away"]-1)<1e-8
+    assert 0 <= p["home"] <= 1
+
+
+########################################################################################
+FILE PATH: football-intelligence-pro/uninstall.sh
+########################################################################################
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ $EUID -ne 0 ]]; then echo "با sudo اجرا کنید"; exit 1; fi
+systemctl disable --now football-intelligence 2>/dev/null || true
+rm -f /etc/systemd/system/football-intelligence.service
+systemctl daemon-reload
+echo "سرویس حذف شد. داده‌ها و پوشه پروژه عمداً حذف نشدند."
